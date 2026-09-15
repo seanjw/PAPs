@@ -1,1 +1,6 @@
 .DS_Store
+.qmd
+*.tex
+*.qmd
+*.bib
+.gitignore
