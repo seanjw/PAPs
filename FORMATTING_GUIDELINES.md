@@ -65,10 +65,14 @@ render and show output only. This enforces section 5's rule that every stated nu
 computed: an MDE table produced by `qnorm()` at render time cannot disagree with its own formula
 the way a hand-typed table can. These chunks touch no data — closed-form arithmetic only.
 
-**(c) Nothing simulated.** House rule: a PAP contains **no simulated data and no placeholder
-estimates**. Power is analytic (closed-form SEs); if a design has no closed form, the simulation
-belongs in a separate supplement, clearly labeled, not interleaved with the registered pipeline
-where a placeholder table can be mistaken for a result.
+**(c) Nothing simulated renders.** House rule: a PAP contains **no simulated data and no
+placeholder estimates** — no table or figure in the PDF may show numbers that came from
+simulation. Two conforming patterns: (i) analytic power (closed-form SEs), preferred whenever the
+design has a closed form; (ii) for designs that genuinely need Monte Carlo power, the simulation
+code appears as `#| eval: false` chunks — displayed but never executed at render — with the seed
+and grid recorded in prose ("figures cited come from running the code below with
+`set.seed(...)`"), so the cited power numbers are reproducible but no simulated output is
+interleaved with the registered pipeline where it could be mistaken for a result.
 
 **Chunk conventions**
 
@@ -95,38 +99,55 @@ where a placeholder table can be mistaken for a result.
 
 ## 2. Typography
 
-### 2.1 Font: verify glyph coverage, don't assume it
+### 2.1 Font: default unless you have a reason, then verify
 
-**Use STIXGeneral** (or STIX Two Text where installed) as the main font.
+**Default to setting no `mainfont` at all.** xelatex then uses Latin Modern for text and
+Latin Modern Math (via `unicode-math`) for anything in math mode. It ships with TeX Live, needs
+no system install, has real Regular/Bold/Italic/BoldItalic faces, and renders identically on
+every machine that builds the document. A system font is a choice to justify, not a starting
+point — see the two silent failures below.
 
-This is the single most consequential formatting rule here, because its failure mode is silent.
-PAPs are dense with Greek letters and math relations — α, χ², ≥, ≤, ≈, →, ±. **xelatex drops
-glyphs the font does not contain without raising an error.** A threshold written "α = .05" can
-render as "= .05", and a rule written "score ≥ 0.9" as "score 0.9" — inverting its meaning — with
-nothing in the build log to warn you.
+Setting a `mainfont` is warranted when the document needs a specific look (Palatino, Charter)
+and you have verified it, per the checks below. It is **not** warranted merely to get symbol
+coverage: **write symbols in math mode** — `$\alpha$`, `$\ge$`, `$\pm$`, `$\oplus$`, `$\chi^2$` —
+which routes them to the math font and makes the text font's repertoire irrelevant. Reserve
+literal Unicode in prose for characters every font has.
 
-| Font | Greek | Math relations | Arrows | Verdict |
-|---|---|---|---|---|
-| STIXGeneral | yes | yes | yes | **Use this.** Built for scientific typesetting |
-| Times New Roman | yes | most | no | Acceptable; check arrows |
-| Latin Modern (pandoc default) | partial | partial | no | **Avoid.** Silent gaps |
-| Charter, Palatino | no | partial | no | Text-only documents |
+Two failure modes, both silent or badly diagnosed, both caught by the verification below:
 
-**Always verify after building.** Extract the text layer and confirm every non-ASCII character
-survived — do not eyeball the page:
+1. **Dropped glyphs.** xelatex omits a character the text font does not contain **without raising
+   an error**. A threshold written "α = .05" can render as "= .05", and a rule written
+   "score ≥ 0.9" as "score 0.9" — inverting its meaning — with nothing in the build log.
+   Palatino, for example, silently drops ⊕.
+2. **A missing weight.** If the font's Bold face cannot be resolved, **bold body text renders at
+   regular weight** and your defined terms and binding constraints stop being visually marked.
+   The trap on macOS is variable fonts: "STIX Two Text" installs as a variable font whose Bold
+   instance xetex cannot address. Note this failure is invisible to the glyph check in (1) —
+   every character is present, just at the wrong weight.
+
+A third, at least loud: TeX Live's own fonts are not registered with macOS fontconfig, so
+`monofont: Latin Modern Mono` is a hard "font cannot be found" error even though xelatex uses
+that exact font by default. To resize code without naming a font, use `\fvset` (see section 2.2).
+
+**Always verify after building** — both checks, every build, and do not eyeball the page:
 
 ```bash
+# (1) glyph coverage: every non-ASCII source character survived into the PDF
 python3 - <<'EOF'
-import subprocess, collections
-src = open('pap/YOUR_PLAN.md', encoding='utf-8').read()
+import subprocess
+src = open('pap/YOUR_PLAN.qmd', encoding='utf-8').read()
 pdf = subprocess.run(['pdftotext', 'pap/YOUR_PLAN.pdf', '-'],
                      capture_output=True, text=True).stdout
 missing = sorted({c for c in src if ord(c) > 127} - set(pdf))
 print('DROPPED GLYPHS:', missing if missing else 'none — ok')
 EOF
+
+# (2) face embedding: the body font must appear in a Bold face, not Regular alone
+pdffonts pap/YOUR_PLAN.pdf
 ```
 
-A non-empty result means the PDF is misstating your protocol. Fix the font before registering.
+A non-empty result from (1) means the PDF is misstating your protocol. A body font with no Bold
+row in (2) means your emphasis is not rendering. Fix either before registering.
 
 ### 2.2 Size, leading, measure
 
@@ -136,7 +157,10 @@ A non-empty result means the PDF is misstating your protocol. Fix the font befor
 - **Measure: 70–90 characters per line.** On US Letter at 11pt this means margins of **1.1–1.3
   inches**. Wider text blocks are measurably harder to read and make long conditional rules
   ("S5, or S1 and at least one of {S3, S4}") hard to parse.
-- Monospace at **0.85 scale** relative to body text, otherwise inline code visually shouts.
+- Monospace at **0.85 scale** relative to body text, otherwise inline code visually shouts. With a
+  named `monofont`, use `monofontoptions: Scale=0.85`. With no `monofont` (the default, section
+  2.1), put `\usepackage{fancyvrb}` and `\fvset{fontsize=\small}` in `include-in-header` instead —
+  naming Latin Modern Mono explicitly is an error, not a no-op.
 
 ### 2.3 Emphasis
 
@@ -160,22 +184,33 @@ A non-empty result means the PDF is misstating your protocol. Fix the font befor
 
 ## 4. Structure and the table of contents
 
-### 4.1 Required sections, in this order
+### 4.1 Required sections: the OSF Preregistration template, exactly
 
-1. Overview — what the project estimates, and whether the registration is confirmatory or
-   descriptive. State this explicitly; reviewers assume confirmatory otherwise.
-2. **Status of data collection** — a required OSF disclosure. State plainly whether any data
-   exist, and if pilot data informed the design, say so.
-3. Design — embedding/administration, samples with planned N, unit of analysis.
-4. Measures — every variable and decision rule, fully specified.
-5. Analysis — estimands, models, tests, corrections.
-6. Exclusions, missing data, and edge cases.
-7. Precision or power.
-8. Deviations policy.
-9. Data and code availability.
+**House PAPs use the OSF Preregistration template's top-level sections, in the template's
+order** — this is what OSF's registration form expects and what every existing PAP in this repo
+uses (`voting-reforms-wave2` is the reference). Do not invent a free-form outline, however
+sensible; a reviewer filling in the OSF form maps your document onto these headings, and a
+nonstandard outline makes them do that mapping themselves.
 
-Ethics/IRB and author information are handled per section 6, because whether they appear depends on
-whether the version is anonymous.
+1. **Study Information** — Title; Description; Hypotheses (for a descriptive registration:
+   numbered research questions, plus any directional hypotheses, each with its test. State
+   explicitly whether the registration is confirmatory or descriptive; reviewers assume
+   confirmatory otherwise).
+2. **Design Plan** — Study type; Blinding; Study design; Randomization.
+3. **Sampling Plan** — Existing data (use OSF's canonical phrase, e.g. "Registration prior to
+   creation of data"); Explanation of existing data (pilot/development data disclosed here);
+   Data collection procedures; Sample size; Sample size rationale; Stopping rule.
+4. **Variables** — Manipulated variables; Measured variables; Indices (composite scores and
+   decision rules live here, fully specified).
+5. **Analysis Plan** — Statistical models; Inference criteria; Data exclusion; Missing data;
+   Exploratory analysis (the deviations policy lives here); Sensitivity analyses. Additional
+   subsections (e.g. a classifier protocol, a labeling protocol) go inside Analysis Plan, not at
+   the top level.
+6. **Other** — ethics/IRB statement (per section 6, placeholder form in the anonymous build) and
+   data/code availability.
+
+A measurement study without manipulations still keeps the template headings and says "None"
+under Manipulated variables — an explicit "None" tells the reviewer the omission is deliberate.
 
 ### 4.2 Table of contents
 
@@ -307,6 +342,7 @@ Run through this immediately before uploading to OSF.
 **Build**
 - [ ] PDF rebuilt from the current source (not a stale artifact)
 - [ ] Glyph check passes — no dropped characters (section 2.1)
+- [ ] `pdffonts` shows a Bold face for the body font — bold is not silently rendering regular (section 2.1)
 - [ ] Rendered pages visually inspected; no broken tables or overfull lines
 - [ ] Under 15 pages
 

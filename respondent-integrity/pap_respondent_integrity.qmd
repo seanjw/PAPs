@@ -25,9 +25,9 @@ execute:
 #| echo: false
 library(knitr)
 
-# Closed-form precision helpers. Every number quoted in the precision section
-# and in V1 comes from these, computed at render — a hand-typed bound can
-# silently disagree with its own formula; this cannot.
+# Closed-form precision helpers. Every number quoted in the sample size
+# rationale and in V1 comes from these, computed at render — a hand-typed
+# bound can silently disagree with its own formula; this cannot.
 wilson_hw <- function(p, n, conf = 0.95) {
   z  <- qnorm(1 - (1 - conf) / 2)
   lo <- (p + z^2 / (2 * n) - z * sqrt((p * (1 - p) + z^2 / (4 * n)) / n)) /
@@ -47,26 +47,70 @@ mde_two_prop <- function(p, n1, n2, alpha = 0.05, power = 0.80) {
 pct <- function(x, d = 2) sprintf(paste0("%.", d, "f"), 100 * x)
 ```
 
-\section{Overview}\label{sec:overview}
+\section{Study Information}
 
-Online survey research is threatened by respondents who are not who they claim to be: automated scripts (bots), respondents using AI tools to generate answers, participants located outside the sampled country who misrepresent their location, coordinated groups of professional respondents ("farms"), and inattentive humans producing low-quality data. This project embeds a passive behavioral-telemetry detection battery, plus optional end-of-survey identity checks, inside substantive host surveys fielded on major online recruitment platforms. We will (1) estimate the prevalence of each class of problematic respondent, (2) validate the detection battery against ground truth, (3) compare contamination rates across recruitment platforms, and (4) estimate the impact of problematic respondents on substantive survey estimates.
+\subsection{Title}
 
-This is primarily a **descriptive/measurement preregistration**. We preregister the measures, decision rules, thresholds, estimation targets, and analysis procedures, rather than directional hypotheses. Where formal comparisons are made (e.g., across platforms), we specify the tests but treat the direction and magnitude as open empirical questions. The single directional expectation we do register is stated in V4 (section~\ref{sec:validation}).
+Detecting non-domestic, automated, AI-assisted, and fraudulent respondents in online surveys: a behavioral-telemetry detection battery embedded in host surveys.
 
-\section{Status of data collection}\label{sec:status}
+\subsection{Description}\label{sec:description}
 
-**No data that will be analyzed in this project have been collected.** The detection instrument (telemetry collector, feature extractor, and rule-based scoring system) was developed and debugged using earlier pilot and development sessions from unrelated studies; none of those sessions will enter any analysis reported under this preregistration. All analytic data --- the platform samples and the in-person ground-truth arm --- will be collected after this plan is registered.
+Online survey research is threatened by respondents who are not who they claim to be: automated scripts (bots), respondents using AI tools to generate answers, participants located outside the sampled country who misrepresent their location, coordinated groups of professional respondents ("farms"), and inattentive humans producing low-quality data. This project embeds a passive behavioral-telemetry detection battery, plus end-of-survey identity checks, inside substantive host surveys fielded on major online recruitment platforms. We will (1) estimate the prevalence of each class of problematic respondent, (2) validate the detection battery against ground truth, (3) compare contamination rates across recruitment platforms, and (4) estimate the impact of problematic respondents on substantive survey estimates.
 
-\section{Design}\label{sec:design}
+This is primarily a **descriptive/measurement preregistration**. We preregister the measures, decision rules, thresholds, estimation targets, and analysis procedures, rather than directional hypotheses. Where formal comparisons are made (e.g., across platforms), we specify the tests but treat the direction and magnitude as open empirical questions.
 
-\subsection{Embedding}\label{sec:embedding}
+\subsection{Hypotheses}\label{sec:hypotheses}
+
+Four registered research questions, and one directional hypothesis:
+
+- **RQ1 (prevalence).** What share of responses on each platform is automated, AI-assisted, non-domestic, farm-coordinated, or inattentive, under the decision rules in the Variables section?
+- **RQ2 (validation).** What are the false-positive and precision properties of the detection battery against verified ground truth (the in-person arm, seeded bots, and expert labels)?
+- **RQ3 (platform comparison).** Do contamination rates differ across Prolific, an opt-in panel exchange, and CloudResearch?
+- **RQ4 (downstream impact).** How do substantive estimates in the host surveys (distributions, experimental treatment effects, demographic composition) change when flagged respondents are removed?
+- **H1 (directional, confirmatory).** Responses flagged in categories A--D fail host-survey attention checks at a higher rate than unflagged responses. Two-proportion z-test per platform, $\alpha$ = .05, two-sided. This is the only directional test we register; everything else is estimation with intervals.
+
+\section{Design Plan}
+
+\subsection{Study type}
+
+Observational measurement study. No experimental conditions are assigned by the researchers to respondents; the "treatments" of interest are respondent properties (automation, location misrepresentation, AI assistance) that the instrument detects. Host surveys may carry their own embedded experiments, which we analyze only in the sense of RQ4 (how their estimates change under screening).
+
+\subsection{Blinding}
+
+Respondents are informed at consent that behavioral telemetry is collected, but receive no indication of any flag or score during or after the survey, and flags never affect payment (see Other, ethics). The expert labeler works partially blinded: numeric scores, tier labels, and reason codes are hidden in the labeling interface, and unflagged decoy sessions are interleaved (details under Analysis Plan, human validation). Full labeler blinding is infeasible and registered as a limitation.
+
+\subsection{Study design}\label{sec:embedding}
 
 The detection battery is embedded in **host surveys**: substantive surveys designed and fielded for other research purposes. Embedding is implemented as a JavaScript collector installed in the survey header (Qualtrics), with consent obtained on the host survey's consent page before any data collection begins (the collector is fully inert until consent; non-consenters generate no telemetry). The battery is identical across host surveys within a configuration; host surveys carry:
 
-1. **Passive telemetry** (all host surveys): mouse trajectories, keystrokes, scrolling, touch, focus/visibility, clipboard events, per-question timing, realized answer selections, and device/browser characteristics. Two collection boundaries are registered here because they bound what this instrument can ever observe. **Keystrokes** (key identity and timing) are captured only for typing **within the survey page itself** --- content the respondent is in the act of submitting to the survey: the collector runs inside that page and cannot observe typing in other tabs, other applications, or password managers. Analyses use keystroke *timing and dynamics*; key identity is never a classifier input (section~\ref{sec:classifier}) and is stripped from all shared data (section~\ref{sec:availability}). **Clipboard events** record selection length and target only, **never clipboard content**, so text composed outside the survey is not captured.
+1. **Passive telemetry** (all host surveys): mouse trajectories, keystrokes, scrolling, touch, focus/visibility, clipboard events, per-question timing, realized answer selections, and device/browser characteristics. Two collection boundaries are registered here because they bound what this instrument can ever observe. **Keystrokes** (key identity and timing) are captured only for typing **within the survey page itself** --- content the respondent is in the act of submitting to the survey: the collector runs inside that page and cannot observe typing in other tabs, other applications, or password managers. Analyses use keystroke *timing and dynamics*; key identity is never a classifier input (section~\ref{sec:classifier}) and is stripped from all shared data (see Other). **Clipboard events** record selection length and target only, **never clipboard content**, so text composed outside the survey is not captured.
 2. **End-of-survey checks** (all host surveys in this project): a device-location (GPS) prompt and a camera-based face liveness check (AWS Rekognition Face Liveness) on dedicated pages at the end of the survey, before the thank-you page. Both are non-blocking: declining or failing does not prevent survey completion, and the checks are fail-open (a technical error records an error verdict, not a refusal). **No images are ever stored**; only algorithmic verdicts (liveness confidence, face-detected, pose) are retained.
 
-\subsection{Samples}\label{sec:samples}
+The unit of analysis is the **survey response** (one respondent completing one host survey). Where a panelist could plausibly appear in multiple host surveys, responses are treated as independent for prevalence estimation, and we report the sensitivity of platform comparisons to clustering by host survey (section~\ref{sec:models}).
+
+\subsection{Randomization}
+
+No experimental randomization. One deterministic assignment rule is registered because it functions like one: every response (including in-person and seeded-bot sessions) is assigned to the classifier's training or holdout set by the parity of the final hexadecimal digit of the SHA-256 hash of its Qualtrics ResponseID --- even to training, odd to holdout (approximately 50/50). The rule is fixed here, is reproducible by third parties, and cannot be influenced by the researchers (section~\ref{sec:classifier}).
+
+\section{Sampling Plan}
+
+\subsection{Existing data}
+
+**Registration prior to creation of data.** No data that will be analyzed in this project have been collected.
+
+\subsection{Explanation of existing data}
+
+The detection instrument (telemetry collector, feature extractor, and rule-based scoring system) was developed and debugged using earlier pilot and development sessions from unrelated studies; none of those sessions will enter any analysis reported under this preregistration. The rule-based scorer is frozen at scoring version 3 (implementation commit `ed6c342`) before any analytic data exist.
+
+\subsection{Data collection procedures}\label{sec:procedures}
+
+Respondents are those recruited by the host surveys under those surveys' eligibility criteria; all host surveys sample **US adults**, compensated by the recruiting platform at the host survey's advertised rate. Platform samples come from Prolific, an opt-in panel exchange (Lucid/Cint or equivalent), and CloudResearch, as host surveys field during the project window.
+
+**In-person ground-truth arm.** We will pay **at least 50** participants --- a registered target and minimum, not a fixed or planned N --- to complete a host survey (or a structurally identical instrument) in a supervised physical location in the United States, on their own devices where possible (target device mix: at least 30% mobile and at least 30% desktop). The target is a floor, not a cap: this arm is the only source of verified-human negatives, so every additional participant tightens the false-positive bound (section~\ref{sec:validation}) and strengthens the conformal calibration set (section~\ref{sec:classifier}). We will recruit as many as the fielding window allows and report the achieved N. Their sessions are tagged via a recruitment URL parameter. These sessions are known-human and known-domestic by construction and are **excluded from all prevalence denominators**.
+
+**Seeded-bot corpus.** Before fielding, we will generate ground-truth automated sessions by running a scripted bot fleet against a dedicated test survey (never a live study). Six prespecified bot families tile the sophistication ladder: (F1) untrusted synthetic DOM events; (F2) trusted instant clicks with no pointer trajectory; (F3) human-curve mouse trajectories with overshoot and reading pauses; (F4) F3 plus automation-fingerprint masking (webdriver hidden, automation flags disabled), detectable only behaviorally; (F5) F3 plus the LLM round-trip pattern; (F6) mobile touch emulation. Sessions are tagged by construction and never enter prevalence denominators.
+
+\subsection{Sample size}\label{sec:samples}
 
 | Arm                            | Source                                         | Planned N                                  | Role                                                         |
 | ------------------------------ | ---------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
@@ -77,160 +121,9 @@ The detection battery is embedded in **host surveys**: substantive surveys desig
 
 : Registered samples and their roles. {#tbl-samples}
 
-Platform Ns other than Prolific depend on which host surveys field during the project window; we commit to the Prolific minimum and will report achieved Ns for all platforms. Respondents are those recruited by the host surveys under those surveys' eligibility criteria (all host surveys sample **US adults**).
+Sample sizes are registered as targets with inequalities, not fixed Ns: platform Ns other than Prolific depend on which host surveys field during the project window. We commit to the Prolific minimum and will report achieved Ns for all arms.
 
-**In-person ground-truth arm.** We will pay **at least 50** participants --- a registered target and minimum, not a fixed or planned N --- to complete a host survey (or a structurally identical instrument) in a supervised physical location in the United States, on their own devices where possible (target device mix: at least 30% mobile and at least 30% desktop). The target is a floor, not a cap: this arm is the only source of verified-human negatives, so every additional participant tightens the false-positive bound (section~\ref{sec:validation}) and strengthens the conformal calibration set (section~\ref{sec:classifier}, item 6). We will recruit as many as the fielding window allows and report the achieved N. Their sessions are tagged via a recruitment URL parameter. These sessions are known-human and known-domestic by construction; they are used to estimate false-positive rates and serve as verified negative examples for the classifier. They are **excluded from all prevalence denominators**.
-
-\subsection{Unit of analysis}\label{sec:unit}
-
-The unit of analysis is the **survey response** (one respondent completing one host survey). Where a panelist could plausibly appear in multiple host surveys, responses are treated as independent for prevalence estimation, and we report the sensitivity of platform comparisons to clustering by host survey (section~\ref{sec:platform}).
-
-\section{Measures}\label{sec:measures}
-
-\subsection{Problem categories}\label{sec:categories}
-
-We define five preregistered categories of problematic responses. Categories are not mutually exclusive; a response can be flagged in several.
-
-**(A) Automated (bot).** Affirmative technical evidence of automation. Hard indicators (any one is sufficient):
-
-- `navigator.webdriver` or automation-framework artifacts (Playwright, Puppeteer, Selenium, Nightmare, Electron traces; puppeteer stack frames; native-function tampering on navigator getters)
-- Headless browser brand in User-Agent client hints
-- Interaction with the invisible honeypot field or the off-screen decoy "Next" button (both unreachable by humans, including assistive-technology users)
-- Synthetic input events (`isTrusted = false` clicks/keystrokes)
-- Physically impossible event timelines (claimed event-timeline span far exceeding server-observed wall-clock span; answers registered with no corresponding input events; clicks with no preceding pointer trajectory)
-- Server-vs-client User-Agent mismatch
-
-**(B) AI-assisted.** Evidence that answers were produced with generative-AI tools:
-
-- Detected *activity* of an AI writing browser extension (content injection into an answer field, or live extension messaging) --- hard indicator
-- AI extension *installed* but no observed activity --- warn-level indicator, reported separately, never sufficient alone
-- The "LLM round trip": copying a question stem, leaving the tab, returning, and pasting text into an answer field (paste-back resolution; returning and clicking a choice is reported separately as a translation-consistent pattern and is **not** counted as AI-assisted)
-- Paste-dominant open-end composition (paste-vs-typed character ratio) combined with text-level indicators (hedging/formality scores) --- anomaly-level inputs to the score, not sufficient alone
-
-**(C) Non-domestic.** See the composite decision rule in section~\ref{sec:nondomestic}.
-
-**(D) Coordinated / farm.** Cross-response clustering within a survey on: shared canvas/device fingerprints, shared IP / /24 subnet / hosting ASN (residential ASNs never cluster on ASN alone; IPs geolocated to high-footfall public venues --- cafés, libraries, campuses --- are excluded from location-based clustering), duplicate closed-item answer vectors (exact and near-duplicate), duplicate open-end text (minhash similarity), and temporal lockstep (overlapping same-IP sessions; constant-cadence submission runs). A response is farm-flagged if it belongs to a cluster whose composite cluster score meets the prespecified merge threshold (union-find edge weight $\geq$ 0.5) with cluster size $\geq$ 3.
-
-**(E) Inattentive / low-effort (human).** Reading-time shortfall relative to question length, speeding, straightlining runs, and uniform pacing. This category is reported separately and is **never** combined with A--D into a "bot" label: it describes low-quality humans, not fraud.
-
-\subsection{Scoring rules}\label{sec:scoring}
-
-**Primary measure (rule-based, fully prespecified).** The rule-based scoring system (scoring version 3, frozen at registration; implementation frozen at commit `ed6c342`) assigns each response a score in [0,1] and a tier:
-
-- Any hard indicator from category A or the hard AI-activity indicator sets the score to a floor of 0.9 and the tier to `bot_likely`.
-- Absent hard indicators, roughly 27 curated behavioral features (motor naturalness including high-frequency tremor spectra, timing entropy, click-coordinate entropy, pacing, answer behavior, text/fill behavior, round-trip patterns) are scored as percentile anomalies against a **per-survey** baseline distribution; accumulated anomaly mass maps to tiers `clean`, `warn`, `suspect`, and `bot_likely`.
-
-::: {.callout-note}
-**Binding fairness constraint --- exculpatory demotion.** Sessions showing assistive-technology or accessibility signals (reduced-motion/forced-colors media queries, keyboard-only completion with valid answers) or privacy-hardened browsers (Brave, Firefox resist-fingerprinting) have input-modality hard flags demoted to warns. Affirmative automation evidence (webdriver, honeypot, synthetic events, headless UA) is never demoted. Assistive-technology users must not be misclassified as bots.
-:::
-
-The primary bot-prevalence estimand uses tier = `bot_likely`.
-
-**Secondary measure (trained classifier, split-sample).** See section~\ref{sec:classifier}.
-
-\subsection{Non-domestic composite decision rule}\label{sec:nondomestic}
-
-Signals, each coded present/absent/unavailable per response:
-
-- **S1:** IP geolocated outside the US on a non-hosting, non-VPN ASN
-- **S2:** IP on a hosting-provider or known-VPN ASN (location concealed)
-- **S3:** Device timezone outside US timezones
-- **S4:** Keyboard layout fingerprint inconsistent with US layouts, or systematic physical-key-vs-produced-character mismatches
-- **S5:** Device GPS (when granted) outside the US
-- **S6:** GPS position more than 100 km from the geolocated position of a venue-identified IP (GPS/location spoofing tell)
-
-Preregistered tiers:
-
-- **Confirmed non-domestic:** S5, **or** (S1 **and** at least one of {S3, S4}).
-- **Suspected non-domestic:** S1 alone, **or** (S2 **and** at least one of {S3, S4}), **or** S6.
-- **Concealed location:** S2 with no corroborating signal (VPN/hosting IP only). Reported as its own tier --- a VPN user may be domestic.
-- **Domestic-consistent:** none of the above.
-
-Prevalence is reported at each tier. The headline non-domestic estimate is the *confirmed* tier; confirmed plus suspected is reported as the upper-bound estimate. Browser language alone is never used (many domestic respondents legitimately use non-English browsers).
-
-\subsection{Identity checks}\label{sec:identity}
-
-Face liveness (live/not-live verdict with confidence, and a face-detected sub-verdict from the challenge's reference frame) and the GPS grant are recorded per response. Completion and refusal rates for each check are themselves reported as outcomes (differential refusal by flag status is diagnostic; see section~\ref{sec:validation}). Failing or declining a check is never, by itself, a bot flag.
-
-\section{Classifier: split-sample protocol}\label{sec:classifier}
-
-We will train a supervised classification system on the telemetry data. Because complete ground truth for bot status is unobtainable in the wild (a perfect bot is observationally human), the problem is registered explicitly as **positive-unlabeled (PU) learning** with verified anchors at both ends, rather than as ordinary supervised classification. To keep the registered evaluation credible while allowing unrestricted model development:
-
-1. **Deterministic split, fixed at registration.** Each response is assigned by the parity of the final hexadecimal digit of the SHA-256 hash of its Qualtrics ResponseID: even to the **training set**, odd to the **holdout set** (approximately 50/50). The rule is fixed here, is reproducible by third parties, and cannot be influenced by the researchers. The in-person sessions and all seeded-bot sessions (below) are split by the same rule.
-2. **Verified positives: a seeded-bot corpus.** Before fielding, we will generate ground-truth automated sessions by running a scripted bot fleet against a dedicated test survey (never a live study). Six prespecified bot families tile the sophistication ladder: (F1) untrusted synthetic DOM events; (F2) trusted instant clicks with no pointer trajectory; (F3) human-curve mouse trajectories with overshoot and reading pauses; (F4) F3 plus automation-fingerprint masking (webdriver hidden, automation flags disabled), detectable only behaviorally; (F5) F3 plus the LLM round-trip pattern; (F6) mobile touch emulation. Sessions are tagged by construction. Wild responses carrying hard category-A indicators serve as additional verified positives anchored in the real bot distribution.
-3. **Verified negatives.** The in-person ground-truth arm (training half) plus training-set responses expert-labeled Human (section~\ref{sec:labeling}). All other responses are treated as *unlabeled* --- never as presumed-human negatives.
-4. **Model architecture** (development is unrestricted; this is the plan, not a cage). Two branches: (a) gradient-boosted trees on the engineered behavioral features, with stream-unavailable features treated as missing (abstention is never evidence of automation) and PU-corrected case weights (Elkan--Noto); (b) a sequence encoder over raw high-frequency pointer trajectories (per-click windows) and keystroke *timing* sequences (key identity is never a model input), pre-trained self-supervised on all unlabeled sessions and fine-tuned with a non-negative PU risk. Branch outputs are combined by stacking on out-of-fold predictions and calibrated (cross-fitted isotonic).
-
-   ::: {.callout-note}
-   **Binding feature firewall.** The bot-classification model never sees IP, geolocation, timezone, language, ASN, or identity-check (liveness/face) features --- location misrepresentation is category C, adjudicated by the deterministic rule in section~\ref{sec:nondomestic}, and must not leak into "bot" scores. Accessibility features are used only for the exculpatory gates of section~\ref{sec:scoring}, never as classifier inputs.
-   :::
-
-5. **One-shot holdout evaluation.** The final model and decision threshold are frozen before the holdout is examined. The threshold is chosen on the training set to target a false-positive rate of at most 1% among training-set verified negatives. We then evaluate **once** on the holdout: AUC and PR-AUC; sensitivity and specificity at the frozen threshold against holdout verified positives and expert labels; **leave-one-bot-family-out sensitivity** (train on five seeded families, detect the sixth --- the registered measure of generalization to unseen automation); false-positive rate on the holdout half of the in-person arm; and calibration (reliability curve, 10 bins).
-6. **Conformal false-positive guarantee.** For exclusion decisions, calibrated scores are converted to conformal p-values against a calibration set of verified humans (in-person holdout half plus expert-labeled Humans), stratified by platform and device class. Flagging at level $\alpha$ bounds the per-session false-positive rate at $\alpha$ without distributional assumptions; Benjamini--Hochberg over the conformal p-values controls the false discovery rate of the flagged set at a registered q = 5%. Responses in the uncertain band are routed to human triage rather than auto-labeled. This guarantee holds regardless of how future bots behave; detection *power* against novel automation carries no such guarantee and will not be claimed.
-7. All registered classifier-based estimates come exclusively from the holdout set.
-
-The classifier is a **secondary** measure in this registration; the rule-based tier is primary. If the classifier's holdout performance dominates the rule-based system (higher sensitivity at equal or lower false-positive rate), we will say so and report both. A separate head with the same protocol, trained on composition/round-trip/text features only, produces the AI-assistance (category B) score; the same firewalls apply in reverse (no motor or automation features).
-
-\section{Human validation (expert labeling)}\label{sec:labeling}
-
-A single expert coder (a member of the research team experienced with the session-replay tooling) will label sessions via full session replay (reconstructed mouse trajectories, timing, page-by-page realized answers) as **Bot / Human / Unsure**.
-
-- **Labeling frame:** all responses flagged `bot_likely` or `suspect` by the rule-based system, plus a random sample of 100 unflagged (`clean` or `warn`) responses per platform, presented in randomized order.
-- **Blinding:** full blinding is infeasible (the coder built the system, and the replay interface displays behavioral information that itself drives the score). To mitigate: numeric scores, tier labels, and reason codes are hidden in the labeling interface; the unflagged decoys are interleaved so the coder cannot assume every presented session is flagged; the coder labels before seeing any score output for that session.
-- **Limitation, stated plainly:** a single non-blind expert coder is a weak criterion relative to multiple independent blinded coders. We register it as such. Expert labels are used (a) as classifier training labels and (b) to estimate the *precision* of the rule-based flags (share of `bot_likely` responses labeled Bot). `Unsure` labels are reported and excluded from precision numerators and denominators, with a sensitivity analysis counting them as Human (conservative).
-
-\section{Estimands and analysis}\label{sec:analysis}
-
-All proportions are reported with 95% Wilson score confidence intervals.
-
-\subsection{Prevalence (primary)}\label{sec:prevalence}
-
-For each platform, among **completed** responses (primary denominator) and among **all started** responses including server-sealed abandoners (secondary denominator --- bots that abandon are still bots, and completion-conditioning can understate prevalence):
-
-- **P1.** Share flagged automated: rule-based tier `bot_likely` (primary); classifier-positive on the holdout (secondary).
-- **P2.** Share non-domestic: confirmed tier (headline); confirmed plus suspected (upper bound); concealed-location tier reported separately.
-- **P3.** Share AI-assisted: hard AI-activity indicator or paste-back round trip (primary); AI extension merely installed reported separately.
-- **P4.** Share farm-flagged (member of a qualifying cluster).
-- **P5.** Share inattentive/low-effort among responses *not* flagged in A--D (this category conditions on apparent humanity).
-- **P6.** Overall "problematic" share: flagged in any of A--D (union), with a breakdown of overlaps.
-
-As a robustness estimate for P1, we will also report a misclassification-corrected prevalence (Rogan--Gladen) using sensitivity and specificity estimated from the holdout evaluation, with uncertainty propagated by the bootstrap (2,000 resamples over responses).
-
-\subsection{Detector validation}\label{sec:validation}
-
-- **V1.** False-positive rate on the in-person arm: share of the known-human, known-domestic sessions flagged by (a) the rule-based `bot_likely` tier, (b) the frozen classifier, (c) the confirmed non-domestic tier. Reported with an exact (Clopper--Pearson) one-sided 95% upper bound at the achieved N. At the registered floor of n = 50 with zero false positives that bound is `r pct(zero_event_upper(50), 1)`%; it tightens as the arm grows (see @tbl-precision). This ceiling is what the arm can establish and is acknowledged as a design limit.
-- **V2.** Precision of rule-based flags against expert labels (section~\ref{sec:labeling}).
-- **V3.** Holdout classifier performance (section~\ref{sec:classifier}, item 5).
-- **V4.** Convergent validity: flagged (A--D) versus unflagged responses compared on host-survey attention-check pass rates, straightlining, and open-end quality. We expect flagged responses to perform worse; this is the one directional expectation we register, tested per platform by two-proportion z-test on attention-check pass rates ($\alpha$ = .05, two-sided).
-- **V5.** Differential check refusal: GPS-grant and liveness-completion rates by flag status (descriptive).
-
-\subsection{Platform comparison}\label{sec:platform}
-
-- **C1.** Pairwise differences in P1, P2, P3, and P6 between platforms, with 95% CIs on the differences.
-- **C2.** Logistic regressions of each flag on platform indicators (Prolific as reference), with standard errors clustered by host survey. Because platform is partially confounded with host survey, wherever a host survey fields on two or more platforms we additionally estimate within-survey platform contrasts (survey fixed effects); the within-survey estimates are the preferred causal-adjacent comparison and will be labeled as such.
-
-\subsection{Downstream data-quality impact}\label{sec:downstream}
-
-For each host survey (with the survey team's agreement), comparing the full sample to the screened sample (dropping responses flagged in A--D):
-
-- **D1.** Univariate distributions of the survey's pre-identified key items: differences in means/proportions, with standardized differences.
-- **D2.** For embedded randomized experiments: the treatment-effect estimate with and without flagged responses, and the difference between the two estimates with a bootstrap CI (resampling respondents, 2,000 draws). We register no hypothesis about direction; attenuation and inflation are both plausible.
-- **D3.** Attention and consistency metrics by flag status (also serves V4).
-- **D4.** Demographic composition: distribution of age, gender, race/ethnicity, education, and region in the full versus screened samples (chi-squared tests and standardized differences), i.e., whether screening changes who the sample represents.
-
-These are registered as descriptive; host-survey-specific substantive conclusions are outside this plan's scope.
-
-\section{Exclusions, missing data, and edge cases}\label{sec:exclusions}
-
-- **Preview/testing sessions** (survey-author previews, team test completions) are identified by the collector's preview tagging and recruitment-parameter conventions and are excluded from all analyses.
-- **Duplicate responses** (same ResponseID) are deduplicated to the sealed, complete session.
-- **Consent:** non-consenting respondents produce no telemetry and do not enter any denominator.
-- **Feature abstention:** features are tri-state (fired / ran clean / unobservable). A feature unavailable for a session (older collector version, blocked API, no open-ends to analyze) abstains and contributes nothing to that session's anomaly score --- absence of evidence is never treated as evidence of automation.
-- **Incomplete telemetry** (sessions with missing batches, e.g., network loss): included in the primary analysis; a sensitivity analysis excludes sessions missing more than 10% of batches.
-- **Abandoned sessions** are sealed server-side after 2 hours of inactivity and enter the started-responses denominator only.
-- **Assistive technology:** the exculpatory demotion in section~\ref{sec:scoring} is a binding constraint on all analyses; we will report the number of sessions demoted.
-
-\section{Precision}\label{sec:precision}
+\subsection{Sample size rationale}\label{sec:power}
 
 @tbl-precision gives the precision the registered targets buy. Proportion intervals are Wilson; the in-person bounds are exact one-sided Clopper--Pearson bounds under zero observed false positives. All values are computed at render from the formulas, not typed by hand.
 
@@ -264,18 +157,178 @@ kable(prec, booktabs = TRUE, align = c("l", "r"))
 
 The in-person arm at its registered floor (n = 50) can rule out false-positive rates above roughly `r pct(zero_event_upper(50), 0)`% but cannot distinguish, say, 1% from 3%; at that size it is a validity check, not a precise false-positive-rate estimate. Because the arm is specified as a minimum, its resolution improves with the achieved N, and we will recruit beyond the floor where feasible for that reason.
 
-\section{Ethics and participant protection}\label{sec:ethics}
+\subsection{Stopping rule}
+
+Data collection ends when the host-survey fielding window closes. The Prolific arm continues until at least 6,000 completed responses have accumulated across host surveys; other platform arms take whatever their host surveys deliver in the window; the in-person arm stops no earlier than 50 completions. No analysis-dependent stopping: no confirmatory analysis is run, and no flag-based estimate is examined, before collection ends.
+
+\section{Variables}
+
+\subsection{Manipulated variables}
+
+None (see Design Plan, study type).
+
+\subsection{Measured variables}\label{sec:categories}
+
+**Problem categories.** Five preregistered categories of problematic responses; categories are not mutually exclusive.
+
+**(A) Automated (bot).** Affirmative technical evidence of automation. Hard indicators (any one is sufficient):
+
+- `navigator.webdriver` or automation-framework artifacts (Playwright, Puppeteer, Selenium, Nightmare, Electron traces; puppeteer stack frames; native-function tampering on navigator getters)
+- Headless browser brand in User-Agent client hints
+- Interaction with the invisible honeypot field or the off-screen decoy "Next" button (both unreachable by humans, including assistive-technology users)
+- Synthetic input events (`isTrusted = false` clicks/keystrokes)
+- Physically impossible event timelines (claimed event-timeline span far exceeding server-observed wall-clock span; answers registered with no corresponding input events; clicks with no preceding pointer trajectory)
+- Server-vs-client User-Agent mismatch
+
+**(B) AI-assisted.** Evidence that answers were produced with generative-AI tools:
+
+- Detected *activity* of an AI writing browser extension (content injection into an answer field, or live extension messaging) --- hard indicator
+- AI extension *installed* but no observed activity --- warn-level indicator, reported separately, never sufficient alone
+- The "LLM round trip": copying a question stem, leaving the tab, returning, and pasting text into an answer field (paste-back resolution; returning and clicking a choice is reported separately as a translation-consistent pattern and is **not** counted as AI-assisted)
+- Paste-dominant open-end composition (paste-vs-typed character ratio) combined with text-level indicators (hedging/formality scores) --- anomaly-level inputs to the score, not sufficient alone
+
+**(C) Non-domestic.** Composite decision rule over signals coded present/absent/unavailable per response:
+
+- **S1:** IP geolocated outside the US on a non-hosting, non-VPN ASN
+- **S2:** IP on a hosting-provider or known-VPN ASN (location concealed)
+- **S3:** Device timezone outside US timezones
+- **S4:** Keyboard layout fingerprint inconsistent with US layouts, or systematic physical-key-vs-produced-character mismatches
+- **S5:** Device GPS (when granted) outside the US
+- **S6:** GPS position more than 100 km from the geolocated position of a venue-identified IP (GPS/location spoofing tell)
+
+Preregistered tiers:\label{sec:nondomestic}
+
+- **Confirmed non-domestic:** S5, **or** (S1 **and** at least one of {S3, S4}).
+- **Suspected non-domestic:** S1 alone, **or** (S2 **and** at least one of {S3, S4}), **or** S6.
+- **Concealed location:** S2 with no corroborating signal (VPN/hosting IP only). Reported as its own tier --- a VPN user may be domestic.
+- **Domestic-consistent:** none of the above.
+
+Prevalence is reported at each tier. The headline non-domestic estimate is the *confirmed* tier; confirmed plus suspected is the upper-bound estimate. Browser language alone is never used (many domestic respondents legitimately use non-English browsers).
+
+**(D) Coordinated / farm.** Cross-response clustering within a survey on: shared canvas/device fingerprints, shared IP / /24 subnet / hosting ASN (residential ASNs never cluster on ASN alone; IPs geolocated to high-footfall public venues --- cafés, libraries, campuses --- are excluded from location-based clustering), duplicate closed-item answer vectors (exact and near-duplicate), duplicate open-end text (minhash similarity), and temporal lockstep (overlapping same-IP sessions; constant-cadence submission runs). A response is farm-flagged if it belongs to a cluster whose composite cluster score meets the prespecified merge threshold (union-find edge weight $\geq$ 0.5) with cluster size $\geq$ 3.
+
+**(E) Inattentive / low-effort (human).** Reading-time shortfall relative to question length, speeding, straightlining runs, and uniform pacing. This category is reported separately and is **never** combined with A--D into a "bot" label: it describes low-quality humans, not fraud.
+
+**Identity checks.** Face liveness (live/not-live verdict with confidence, and a face-detected sub-verdict from the challenge's reference frame) and the GPS grant are recorded per response. Completion and refusal rates for each check are themselves reported as outcomes (differential refusal by flag status is diagnostic; section~\ref{sec:validation}). Failing or declining a check is never, by itself, a bot flag.
+
+\subsection{Indices}\label{sec:scoring}
+
+**Primary index (rule-based score and tier, fully prespecified).** The rule-based scoring system (scoring version 3, frozen at registration; implementation frozen at commit `ed6c342`) assigns each response a score in [0,1] and a tier:
+
+- Any hard indicator from category A or the hard AI-activity indicator sets the score to a floor of 0.9 and the tier to `bot_likely`.
+- Absent hard indicators, roughly 27 curated behavioral features (motor naturalness including high-frequency tremor spectra, timing entropy, click-coordinate entropy, pacing, answer behavior, text/fill behavior, round-trip patterns) are scored as percentile anomalies against a **per-survey** baseline distribution; accumulated anomaly mass maps to tiers `clean`, `warn`, `suspect`, and `bot_likely`.
+
+::: {.callout-note}
+**Binding fairness constraint --- exculpatory demotion.** Sessions showing assistive-technology or accessibility signals (reduced-motion/forced-colors media queries, keyboard-only completion with valid answers) or privacy-hardened browsers (Brave, Firefox resist-fingerprinting) have input-modality hard flags demoted to warns. Affirmative automation evidence (webdriver, honeypot, synthetic events, headless UA) is never demoted. Assistive-technology users must not be misclassified as bots.
+:::
+
+The primary bot-prevalence estimand uses tier = `bot_likely`.
+
+**Secondary index (trained classifier score).** A calibrated probability of automation from the split-sample protocol in section~\ref{sec:classifier}, and its conformal p-value against verified humans. A separate head with the same protocol, trained on composition/round-trip/text features only, produces the AI-assistance (category B) score.
+
+\section{Analysis Plan}
+
+All proportions are reported with 95% Wilson score confidence intervals.
+
+\subsection{Statistical models}\label{sec:models}
+
+**Prevalence (RQ1).** For each platform, among **completed** responses (primary denominator) and among **all started** responses including server-sealed abandoners (secondary denominator --- bots that abandon are still bots, and completion-conditioning can understate prevalence):
+
+- **P1.** Share flagged automated: rule-based tier `bot_likely` (primary); classifier-positive on the holdout (secondary).
+- **P2.** Share non-domestic: confirmed tier (headline); confirmed plus suspected (upper bound); concealed-location tier reported separately.
+- **P3.** Share AI-assisted: hard AI-activity indicator or paste-back round trip (primary); AI extension merely installed reported separately.
+- **P4.** Share farm-flagged (member of a qualifying cluster).
+- **P5.** Share inattentive/low-effort among responses *not* flagged in A--D (this category conditions on apparent humanity).
+- **P6.** Overall "problematic" share: flagged in any of A--D (union), with a breakdown of overlaps.
+
+**Detector validation (RQ2).**\label{sec:validation}
+
+- **V1.** False-positive rate on the in-person arm: share of the known-human, known-domestic sessions flagged by (a) the rule-based `bot_likely` tier, (b) the frozen classifier, (c) the confirmed non-domestic tier. Reported with an exact (Clopper--Pearson) one-sided 95% upper bound at the achieved N. At the registered floor of n = 50 with zero false positives that bound is `r pct(zero_event_upper(50), 1)`% (@tbl-precision); this ceiling is what the arm can establish and is acknowledged as a design limit.
+- **V2.** Precision of rule-based flags against expert labels (below).
+- **V3.** Holdout classifier performance (section~\ref{sec:classifier}).
+- **V4 = H1.** Convergent validity: flagged (A--D) versus unflagged responses compared on host-survey attention-check pass rates, straightlining, and open-end quality; the attention-check comparison is the registered directional test (two-proportion z-test per platform, $\alpha$ = .05, two-sided).
+- **V5.** Differential check refusal: GPS-grant and liveness-completion rates by flag status (descriptive).
+
+**Platform comparison (RQ3).**
+
+- **C1.** Pairwise differences in P1, P2, P3, and P6 between platforms, with 95% CIs on the differences.
+- **C2.** Logistic regressions of each flag on platform indicators (Prolific as reference), with standard errors clustered by host survey. Because platform is partially confounded with host survey, wherever a host survey fields on two or more platforms we additionally estimate within-survey platform contrasts (survey fixed effects); the within-survey estimates are the preferred causal-adjacent comparison and will be labeled as such.
+
+**Downstream data-quality impact (RQ4).** For each host survey (with the survey team's agreement), comparing the full sample to the screened sample (dropping responses flagged in A--D):
+
+- **D1.** Univariate distributions of the survey's pre-identified key items: differences in means/proportions, with standardized differences.
+- **D2.** For embedded randomized experiments: the treatment-effect estimate with and without flagged responses, and the difference between the two estimates with a bootstrap CI (resampling respondents, 2,000 draws). We register no hypothesis about direction; attenuation and inflation are both plausible.
+- **D3.** Attention and consistency metrics by flag status (also serves V4).
+- **D4.** Demographic composition: distribution of age, gender, race/ethnicity, education, and region in the full versus screened samples (chi-squared tests and standardized differences), i.e., whether screening changes who the sample represents.
+
+These are registered as descriptive; host-survey-specific substantive conclusions are outside this plan's scope.
+
+\subsection{Classifier training and evaluation}\label{sec:classifier}
+
+We will train a supervised classification system on the telemetry data. Because complete ground truth for bot status is unobtainable in the wild (a perfect bot is observationally human), the problem is registered explicitly as **positive-unlabeled (PU) learning** with verified anchors at both ends, rather than as ordinary supervised classification. To keep the registered evaluation credible while allowing unrestricted model development:
+
+1. **Deterministic split** as registered under Design Plan, randomization.
+2. **Verified positives:** the seeded-bot corpus (Sampling Plan, data collection procedures), plus wild responses carrying hard category-A indicators, anchored in the real bot distribution.
+3. **Verified negatives:** the in-person ground-truth arm (training half) plus training-set responses expert-labeled Human (below). All other responses are treated as *unlabeled* --- never as presumed-human negatives.
+4. **Model architecture** (development is unrestricted; this is the plan, not a cage). Two branches: (a) gradient-boosted trees on the engineered behavioral features, with stream-unavailable features treated as missing (abstention is never evidence of automation) and PU-corrected case weights (Elkan--Noto); (b) a sequence encoder over raw high-frequency pointer trajectories (per-click windows) and keystroke *timing* sequences (key identity is never a model input), pre-trained self-supervised on all unlabeled sessions and fine-tuned with a non-negative PU risk. Branch outputs are combined by stacking on out-of-fold predictions and calibrated (cross-fitted isotonic).
+
+   ::: {.callout-note}
+   **Binding feature firewall.** The bot-classification model never sees IP, geolocation, timezone, language, ASN, or identity-check (liveness/face) features --- location misrepresentation is category C, adjudicated by the deterministic rule in the Variables section, and must not leak into "bot" scores. Accessibility features are used only for the exculpatory gates of the Indices subsection, never as classifier inputs.
+   :::
+
+5. **One-shot holdout evaluation.** The final model and decision threshold are frozen before the holdout is examined. The threshold is chosen on the training set to target a false-positive rate of at most 1% among training-set verified negatives. We then evaluate **once** on the holdout: AUC and PR-AUC; sensitivity and specificity at the frozen threshold against holdout verified positives and expert labels; **leave-one-bot-family-out sensitivity** (train on five seeded families, detect the sixth --- the registered measure of generalization to unseen automation); false-positive rate on the holdout half of the in-person arm; and calibration (reliability curve, 10 bins).
+6. **Conformal false-positive guarantee.** For exclusion decisions, calibrated scores are converted to conformal p-values against a calibration set of verified humans (in-person holdout half plus expert-labeled Humans), stratified by platform and device class. Flagging at level $\alpha$ bounds the per-session false-positive rate at $\alpha$ without distributional assumptions; Benjamini--Hochberg over the conformal p-values controls the false discovery rate of the flagged set at a registered q = 5%. Responses in the uncertain band are routed to human triage rather than auto-labeled. This guarantee holds regardless of how future bots behave; detection *power* against novel automation carries no such guarantee and will not be claimed.
+7. All registered classifier-based estimates come exclusively from the holdout set.
+
+The classifier is a **secondary** measure in this registration; the rule-based tier is primary. If the classifier's holdout performance dominates the rule-based system (higher sensitivity at equal or lower false-positive rate), we will say so and report both.
+
+\subsection{Human validation (expert labeling)}\label{sec:labeling}
+
+A single expert coder (a member of the research team experienced with the session-replay tooling) will label sessions via full session replay (reconstructed mouse trajectories, timing, page-by-page realized answers) as **Bot / Human / Unsure**.
+
+- **Labeling frame:** all responses flagged `bot_likely` or `suspect` by the rule-based system, plus a random sample of 100 unflagged (`clean` or `warn`) responses per platform, presented in randomized order.
+- **Blinding:** as registered under Design Plan, blinding; the coder labels before seeing any score output for a session.
+- **Limitation, stated plainly:** a single non-blind expert coder is a weak criterion relative to multiple independent blinded coders. We register it as such. Expert labels are used (a) as classifier training labels and (b) to estimate the *precision* of the rule-based flags (share of `bot_likely` responses labeled Bot). `Unsure` labels are reported and excluded from precision numerators and denominators, with a sensitivity analysis counting them as Human (conservative).
+
+\subsection{Inference criteria}\label{sec:inference}
+
+Estimation with 95% Wilson intervals throughout; the single significance test is H1 ($\alpha$ = .05, two-sided, per platform). Classifier-based exclusion decisions use conformal p-values with Benjamini--Hochberg false-discovery-rate control at q = 5% (section~\ref{sec:classifier}). No other multiplicity correction is applied, because no other family of significance tests is registered.
+
+\subsection{Data exclusion}\label{sec:exclusions}
+
+- **Preview/testing sessions** (survey-author previews, team test completions) are identified by the collector's preview tagging and recruitment-parameter conventions and are excluded from all analyses.
+- **Duplicate responses** (same ResponseID) are deduplicated to the sealed, complete session.
+- **Consent:** non-consenting respondents produce no telemetry and do not enter any denominator.
+- **Abandoned sessions** are sealed server-side after 2 hours of inactivity and enter the started-responses denominator only.
+- In-person and seeded-bot sessions never enter prevalence denominators.
+
+\subsection{Missing data}\label{sec:missing}
+
+- **Feature abstention:** features are tri-state (fired / ran clean / unobservable). A feature unavailable for a session (older collector version, blocked API, no open-ends to analyze) abstains and contributes nothing to that session's anomaly score --- absence of evidence is never treated as evidence of automation.
+- **Incomplete telemetry** (sessions with missing batches, e.g., network loss): included in the primary analysis; a sensitivity analysis excludes sessions missing more than 10% of batches.
+- **Assistive technology:** the exculpatory demotion in the Indices subsection is a binding constraint on all analyses; we will report the number of sessions demoted.
+
+\subsection{Exploratory analysis}\label{sec:exploratory}
+
+Anything not specified in this plan is exploratory and will be labeled as such in the paper. Any deviation from this plan will be documented in the project's OSF wiki with a timestamped rationale, and reported in the paper in a deviations table; we do not silently amend a registered plan.
+
+\subsection{Sensitivity analyses}\label{sec:sensitivity}
+
+- **Misclassification-corrected prevalence** for P1 (Rogan--Gladen) using sensitivity and specificity estimated from the holdout evaluation, with uncertainty propagated by the bootstrap (2,000 resamples over responses).
+- **Denominator sensitivity:** every prevalence estimand reported for completed and all-started denominators (section~\ref{sec:models}).
+- **Missing-batch sensitivity** and the **Unsure-as-Human** labeling sensitivity, as registered above.
+- **Clustering sensitivity:** platform comparisons with and without clustering by host survey.
+
+\section{Other}
+
+\subsection{Ethics and participant protection}\label{sec:ethics}
 
 IRB approval was obtained from the authors' institution before any data collection; the protocol number is withheld here for anonymous review and will be supplied on request or in the identified version of this document.
 
-Consent for behavioral telemetry is obtained on the host survey's consent page, and the collector is fully inert until consent is recorded --- a respondent who declines generates no telemetry of any kind. The collection boundaries registered in section~\ref{sec:embedding} are the substantive protections: the instrument observes only the survey page, never other tabs or applications; clipboard *content* is never captured; and camera and location are requested only at the end of the survey, are non-blocking, and may be declined without affecting completion or payment. Camera images and liveness video frames are processed transiently and **never stored** --- only algorithmic verdicts persist.
+Consent for behavioral telemetry is obtained on the host survey's consent page, and the collector is fully inert until consent is recorded --- a respondent who declines generates no telemetry of any kind. The collection boundaries registered in the Design Plan are the substantive protections: the instrument observes only the survey page, never other tabs or applications; clipboard *content* is never captured; and camera and location are requested only at the end of the survey, are non-blocking, and may be declined without affecting completion or payment. Camera images and liveness video frames are processed transiently and **never stored** --- only algorithmic verdicts persist.
 
 Flags produced by this system will not be used to deny individual respondents payment during this project. Platform-level findings are reported in aggregate. In-person participants provide separate written consent and are compensated at a rate specified in the approved protocol.
 
-\section{Deviations}\label{sec:deviations}
-
-Any deviation from this plan will be documented in the project's OSF wiki with a timestamped rationale, and reported in the paper in a deviations table. Analyses not specified here will be labeled exploratory.
-
-\section{Data and code availability}\label{sec:availability}
+\subsection{Data and code availability}\label{sec:availability}
 
 The collector, feature extractor, scoring rules (frozen at scoring version 3, commit `ed6c342`), and analysis code will be posted to the OSF project or a public repository at publication. De-identified feature-level data will be shared to the extent consistent with IRB approval and platform terms of service; raw telemetry (mouse trajectories, IP-derived fields) will be shared in aggregated or coarsened form only, as these are potentially re-identifying. Key identity fields are stripped from all shared data --- only keystroke timing and dynamics leave the raw store.
